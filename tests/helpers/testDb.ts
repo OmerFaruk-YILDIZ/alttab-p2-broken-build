@@ -15,5 +15,7 @@ export async function seedProducts(db: PrismaClient, products: { name: string; p
   await db.order.deleteMany()
   await db.customer.deleteMany()
   await db.product.deleteMany()
-  return Promise.all(products.map((p) => db.product.create({ data: p })))
+  const created = []
+  for (const p of products) created.push(await db.product.create({ data: p }))
+  return created
 }
