@@ -9,7 +9,8 @@ Kurulum
   npx prisma db seed
   npm run dev   -> http://localhost:3000
 
-Admin sifresi icin Burak'a sor.
+.env.example dosyasini .env olarak kopyalayip ADMIN_PASSWORD verin
+(sifre repoda tutulmaz). Admin girisi: /admin/login.
 
 
 Mimari (kisaca)
