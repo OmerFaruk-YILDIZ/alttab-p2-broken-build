@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ADMIN_PASSWORD } from '@/lib/config'
 import { formatTL } from '@/utils/money'
 
 export default function AdminPage() {
@@ -23,13 +22,18 @@ export default function AdminPage() {
     setProducts(await res.json())
   }
 
-  function login(e: any) {
+  async function login(e: any) {
     e.preventDefault()
-    if (pw === ADMIN_PASSWORD) {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw }),
+    })
+    if (res.ok) {
       sessionStorage.setItem('admin', '1')
       setAuthed(true)
     } else {
-      setMsg('Hatalı şifre')
+      setMsg((await res.json().catch(() => ({}))).error || 'Giriş başarısız')
     }
   }
 
