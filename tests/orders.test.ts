@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from 'vitest'
 import { createTestDb, seedProducts } from './helpers/testDb'
 import { createOrder, OrderError } from '@/lib/orders'
 
@@ -25,6 +25,9 @@ async function snapshot() {
 describe('createOrder', () => {
   beforeAll(() => db.$connect())
   afterAll(() => db.$disconnect())
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
   beforeEach(async () => {
     products = await seedProducts(db, [
       { name: 'Kahve', price: 100, stock: 5 },
@@ -70,5 +73,51 @@ describe('createOrder', () => {
       /artık satışta değil/,
     )
     expect(await snapshot()).toEqual(before)
+  })
+
+  it('stok 1 iken iki eşzamanlı siparişten yalnızca biri başarılı olur', async () => {
+    const order = (email: string) =>
+      createOrder(db, { name: 'Ali', email, cart: [{ productId: products[1].id, quantity: 1 }] })
+    const results = await Promise.allSettled([order('a@example.com'), order('b@example.com')])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const rejected = results.find((r) => r.status === 'rejected') as PromiseRejectedResult
+    expect(rejected.reason).toBeInstanceOf(OrderError)
+    expect(rejected.reason.status).toBe(409)
+    expect((await snapshot()).stock).toEqual([5, 0])
+    expect(await db.order.count()).toBe(1)
+  })
+
+  it('stok veritabanındaki güncel değerden düşülür', async () => {
+    const cart = [{ productId: products[0].id, quantity: 2 }]
+    await Promise.all([
+      createOrder(db, { name: 'Ali', email: 'a@example.com', cart }),
+      createOrder(db, { name: 'Ayşe', email: 'b@example.com', cart }),
+    ])
+    expect((await snapshot()).stock).toEqual([1, 1])
+  })
+
+  it('sipariş kaydı yarıda hata verirse stok düşümü geri alınır', async () => {
+    const realTransaction = db.$transaction.bind(db) as any
+    vi.spyOn(db, '$transaction').mockImplementation(((fn: any) =>
+      realTransaction((tx: any) =>
+        fn(
+          new Proxy(tx, {
+            get: (t, k) =>
+              k === 'order'
+                ? {
+                    create: async () => {
+                      throw new Error('disk dolu')
+                    },
+                  }
+                : t[k],
+          }),
+        ),
+      )) as any)
+    const before = await snapshot()
+    await expect(
+      createOrder(db, { name: 'Ali', email: 'ali@example.com', cart: [{ productId: products[0].id, quantity: 2 }] }),
+    ).rejects.toThrow('disk dolu')
+    expect(await snapshot()).toEqual(before)
+    expect(await db.customer.count()).toBe(0)
   })
 })
