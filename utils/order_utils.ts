@@ -14,7 +14,7 @@ export type OrderTotals = {
   total: number
 }
 
-export function computeOrderTotals(lines: OrderLine[]): OrderTotals {
+export function calculateOrderTotal(lines: OrderLine[]): OrderTotals {
   let subtotal = 0
   lines.forEach((l) => {
     subtotal += l.price * l.quantity
