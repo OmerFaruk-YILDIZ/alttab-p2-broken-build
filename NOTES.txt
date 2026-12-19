@@ -21,12 +21,15 @@ Mimari (kisaca)
   Baska yerde toplam hesaplamayin, KDV ve indirim kurallari orada.
   Kupon icin applyCoupon() da hazir, sadece UI'a baglanmasi lazim.
 
-- KDV %18. Hacim indirimi pricing.ts icinde tanimli.
+- KDV %20. Hacim indirimi: ara toplam 1000 TL uzerindeyse %10 (tam 1000 TL dahil degil).
+  Sira: hacim indirimi -> kupon -> KDV (indirimli tutar uzerinden).
+  Oranlar yalnizca lib/config.ts icinde (TAX_RATE, DISCOUNT_THRESHOLD, DISCOUNT_RATE).
 
 - Sepet client tarafinda localStorage'da tutulur ("cart" key).
 
 - Checkout akisi:
-    /cart  ->  POST /api/checkout  ->  siparis olusur, stok duser
+    /cart  ->  /checkout  ->  POST /api/orders  ->  siparis olusur, stok duser
+  (POST /api/checkout yalnizca tutar hesaplar: subtotal, discount, tax, total)
   Stok dusumu siparis kaydiyla ayni transaction icinde yapilir,
   yani eszamanli siparislerde stok eksiye dusmez.
 

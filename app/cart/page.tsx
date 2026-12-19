@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { formatTL } from '@/utils/money'
 import { calcCartTotal } from '@/helpers/cartHelpers'
+import { TAX_RATE, DISCOUNT_RATE } from '@/lib/config'
 
 export default function CartPage() {
   const [items, setItems] = useState<any[]>([])
@@ -92,12 +93,12 @@ export default function CartPage() {
         </div>
         {totals.discount > 0 && (
           <div>
-            <span>İndirim (%10)</span>
+            <span>İndirim (%{DISCOUNT_RATE * 100})</span>
             <span>-{formatTL(totals.discount)}</span>
           </div>
         )}
         <div>
-          <span>KDV (%20)</span>
+          <span>KDV (%{TAX_RATE * 100})</span>
           <span>{formatTL(totals.tax)}</span>
         </div>
         <div className="grand">

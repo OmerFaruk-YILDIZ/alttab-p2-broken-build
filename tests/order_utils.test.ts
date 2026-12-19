@@ -20,7 +20,8 @@ describe('calculateOrderTotal', () => {
 
   it('1000 TL üzeri siparişte %10 indirim uygulanır', () => {
     const t = calculateOrderTotal([{ price: 1500, quantity: 1 }])
-    expect(t.discount).toBe(180)
+    expect(t.discount).toBe(150)
+    expect(t.tax).toBe(270)
     expect(t.total).toBe(1620)
   })
 })

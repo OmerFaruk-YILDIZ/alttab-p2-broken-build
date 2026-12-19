@@ -10,7 +10,7 @@ describe('cart helpers', () => {
 
   it('sepet toplamına KDV ekler', () => {
     const t = calcCartTotal([item(100, 1)])
-    expect(t.tax).toBe(18)
-    expect(t.total).toBe(118)
+    expect(t.tax).toBe(20)
+    expect(t.total).toBe(120)
   })
 })
