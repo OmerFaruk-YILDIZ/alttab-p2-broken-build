@@ -3,10 +3,13 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { formatTL } from '@/utils/money'
+import { LOW_STOCK_THRESHOLD } from '@/lib/config'
+import { getLowStockProducts } from '@/lib/stock'
 
 export default function AdminPage() {
   const router = useRouter()
   const [products, setProducts] = useState<any[]>([])
+  const [saved, setSaved] = useState<any[]>([])
   const [msg, setMsg] = useState('')
 
   useEffect(() => {
@@ -16,7 +19,9 @@ export default function AdminPage() {
   async function load() {
     const res = await fetch('/api/admin/products', { cache: 'no-store' })
     if (res.status === 401) return router.replace('/admin/login')
-    setProducts(await res.json())
+    const data = await res.json()
+    setProducts(data)
+    setSaved(data)
   }
 
   async function logout() {
@@ -25,11 +30,14 @@ export default function AdminPage() {
   }
 
   async function saveStock(p: any) {
-    await fetch('/api/admin/stock', {
+    const res = await fetch('/api/admin/stock', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ productId: p.id, stock: p.stock }),
     })
+    if (!res.ok) return setMsg(p.name + ' stoğu güncellenemedi')
+    const updated = await res.json()
+    setSaved((list) => list.map((x) => (x.id === updated.id ? updated : x)))
     setMsg(p.name + ' stoğu güncellendi')
   }
 
@@ -46,6 +54,9 @@ export default function AdminPage() {
     setProducts((list) => list.map((p) => (p.id === id ? { ...p, [field]: value } : p)))
   }
 
+  const lowStock = getLowStockProducts(saved)
+  const lowIds = new Set(lowStock.map((p) => p.id))
+
   return (
     <div>
       <h1>Ürün / Stok Yönetimi</h1>
@@ -53,6 +64,18 @@ export default function AdminPage() {
         Çıkış
       </button>
       {msg && <div className="alert ok">{msg}</div>}
+      {lowStock.length > 0 && (
+        <div className="alert warn" role="status">
+          <strong>Düşük stok ({LOW_STOCK_THRESHOLD} adet ve altı):</strong>
+          <ul>
+            {lowStock.map((p) => (
+              <li key={p.id}>
+                {p.name}: {p.stock} adet
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <table>
         <thead>
           <tr>
@@ -65,7 +88,7 @@ export default function AdminPage() {
         </thead>
         <tbody>
           {products.map((p) => (
-            <tr key={p.id}>
+            <tr key={p.id} className={lowIds.has(p.id) ? 'low-stock' : undefined}>
               <td>{p.id}</td>
               <td>{p.name}</td>
               <td>{p.category}</td>
