@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from 'vitest'
 import { createTestDb, seedProducts } from './helpers/testDb'
-import { createOrder, OrderError } from '@/lib/orders'
+import { cancelOrderForCustomer, createOrder, OrderError } from '@/lib/orders'
 
 const db = createTestDb('orders')
 let products: Awaited<ReturnType<typeof seedProducts>>
@@ -119,5 +119,26 @@ describe('createOrder', () => {
     ).rejects.toThrow('disk dolu')
     expect(await snapshot()).toEqual(before)
     expect(await db.customer.count()).toBe(0)
+  })
+})
+
+describe('cancelOrderForCustomer', () => {
+  beforeAll(() => db.$connect())
+  afterAll(() => db.$disconnect())
+
+  it('yalnızca siparişin sahibi iptal edebilir', async () => {
+    await seedProducts(db, [])
+    const order = async (email: string) =>
+      db.order.create({ data: { customer: { create: { email, full_name: email } } } })
+    const mine = await order('ali@example.com')
+    const other = await order('ayse@example.com')
+
+    expect(await cancelOrderForCustomer(db, other.id, mine.customerId)).toBeNull()
+    expect((await db.order.findUnique({ where: { id: other.id } }))?.status).toBe('PENDING')
+
+    expect(await cancelOrderForCustomer(db, 99999, mine.customerId)).toBeNull()
+    expect(await cancelOrderForCustomer(db, NaN, mine.customerId)).toBeNull()
+
+    expect((await cancelOrderForCustomer(db, mine.id, mine.customerId))?.status).toBe('CANCELLED')
   })
 })
