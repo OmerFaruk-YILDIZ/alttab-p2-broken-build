@@ -22,21 +22,34 @@ export interface PriceResult {
   total: number
 }
 
-export function calculateTotal(lines: PriceLine[], couponPercent = 0): PriceResult {
+export interface PriceBreakdown extends PriceResult {
+  volumeDiscount: number
+  couponDiscount: number
+}
+
+export function calculateBreakdown(lines: PriceLine[], couponPercent = 0): PriceBreakdown {
   const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0)
 
-  let discount = subtotal > DISCOUNT_THRESHOLD ? subtotal * DISCOUNT_RATE : 0
-  discount += applyCoupon(subtotal - discount, couponPercent)
+  const volumeDiscount = subtotal > DISCOUNT_THRESHOLD ? subtotal * DISCOUNT_RATE : 0
+  const couponDiscount = applyCoupon(subtotal - volumeDiscount, couponPercent)
+  const discount = volumeDiscount + couponDiscount
 
   const tax = (subtotal - discount) * TAX_RATE
   const total = subtotal - discount + tax
 
   return {
     subtotal: round2(subtotal),
+    volumeDiscount: round2(volumeDiscount),
+    couponDiscount: round2(couponDiscount),
     discount: round2(discount),
     tax: round2(tax),
     total: round2(total),
   }
+}
+
+export function calculateTotal(lines: PriceLine[], couponPercent = 0): PriceResult {
+  const { subtotal, discount, tax, total } = calculateBreakdown(lines, couponPercent)
+  return { subtotal, discount, tax, total }
 }
 
 export function applyCoupon(amount: number, percent: number) {

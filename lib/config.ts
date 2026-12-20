@@ -7,5 +7,6 @@ export const CURRENCY = 'TRY'
 
 export const CART_COOKIE = 'cart'
 export const CUSTOMER_COOKIE = 'customerId'
+export const COUPON_COOKIE = 'coupon'
 
 export const LOW_STOCK_THRESHOLD = 5

@@ -3,11 +3,13 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { formatTL } from '@/utils/money'
-import { calcCartTotal, formatOrderNo } from '@/helpers/cartHelpers'
+import { formatOrderNo } from '@/helpers/cartHelpers'
 import { CheckoutResult, submitOrder } from '@/lib/checkout_result'
 
 export default function CheckoutPage() {
   const [items, setItems] = useState<any[]>([])
+  const [total, setTotal] = useState(0)
+  const [coupon, setCoupon] = useState<{ code: string; percent: number } | null>(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [sending, setSending] = useState(false)
@@ -16,7 +18,11 @@ export default function CheckoutPage() {
   useEffect(() => {
     fetch('/api/cart', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d) => setItems(d.items || []))
+      .then((d) => {
+        setItems(d.items || [])
+        setTotal(d.totals?.total || 0)
+        setCoupon(d.coupon || null)
+      })
   }, [])
 
   async function submit(e: any) {
@@ -36,7 +42,6 @@ export default function CheckoutPage() {
     )
   }
 
-  const totals = calcCartTotal(items)
   const fieldError = (field: 'name' | 'email') =>
     result?.kind === 'field' && result.field === field ? (
       <div className="field-error" role="alert">
@@ -48,7 +53,8 @@ export default function CheckoutPage() {
     <div>
       <h1>Sipariş Oluştur</h1>
       <p>
-        {items.length} kalem ürün — Ödenecek tutar: <strong>{formatTL(totals.total)}</strong>
+        {items.length} kalem ürün — Ödenecek tutar: <strong>{formatTL(total)}</strong>
+        {coupon && <span className="muted"> (kupon {coupon.code} uygulandı)</span>}
       </p>
       {(result?.kind === 'stock' || result?.kind === 'error') && (
         <div className="alert err" role="alert">

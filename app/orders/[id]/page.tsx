@@ -51,10 +51,16 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <span>Ara toplam</span>
           <span>{formatTL(order.subtotal)}</span>
         </div>
-        {order.discount > 0 && (
+        {order.discount - order.couponDiscount > 0 && (
           <div>
-            <span>İndirim</span>
-            <span>-{formatTL(order.discount)}</span>
+            <span>Hacim indirimi</span>
+            <span>-{formatTL(order.discount - order.couponDiscount)}</span>
+          </div>
+        )}
+        {order.couponCode && (
+          <div>
+            <span>Kupon ({order.couponCode})</span>
+            <span>-{formatTL(order.couponDiscount)}</span>
           </div>
         )}
         <div>

@@ -4,7 +4,12 @@ const state = vi.hoisted(() => ({ cart: [] as any[], createOrder: vi.fn() }))
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ set: vi.fn(), get: vi.fn() }) }))
 vi.mock('@/lib/db', () => ({ default: {} }))
-vi.mock('@/lib/cart', () => ({ getCart: async () => state.cart, saveCart: vi.fn() }))
+vi.mock('@/lib/cart', () => ({
+  getCart: async () => state.cart,
+  saveCart: vi.fn(),
+  getCouponCode: async () => '',
+  saveCouponCode: vi.fn(),
+}))
 vi.mock('@/lib/orders', async (orig) => ({ ...(await orig<any>()), createOrder: state.createOrder }))
 
 import { POST } from '@/app/api/orders/route'
