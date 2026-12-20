@@ -5,7 +5,7 @@ son guncelleme: 2023-04 (Kaan)
 Kurulum
 -------
   npm install
-  npx prisma migrate dev
+  npx prisma db push
   npx prisma db seed
   npm run dev   -> http://localhost:3000
 
@@ -21,19 +21,26 @@ Mimari (kisaca)
 - FIYAT HESAPLAMA: sepet, siparis ve fatura tutarlari TEK YERDEN,
   lib/pricing.ts -> calculateTotal() uzerinden hesaplanir.
   Baska yerde toplam hesaplamayin, KDV ve indirim kurallari orada.
-  Kupon icin applyCoupon() da hazir, sadece UI'a baglanmasi lazim.
+  Kupon kural ve dogrulamasi lib/coupons.ts uzerinden yapilir.
 
 - KDV %20. Hacim indirimi: ara toplam 1000 TL uzerindeyse %10 (tam 1000 TL dahil degil).
   Sira: hacim indirimi -> kupon -> KDV (indirimli tutar uzerinden).
   Oranlar yalnizca lib/config.ts icinde (TAX_RATE, DISCOUNT_THRESHOLD, DISCOUNT_RATE).
 
-- Sepet client tarafinda localStorage'da tutulur ("cart" key).
+- Sepet ve secili kupon ayri cookie'lerde tutulur; siparis aninda kupon
+  yeniden dogrulanir.
 
 - Checkout akisi:
     /cart  ->  /checkout  ->  POST /api/orders  ->  siparis olusur, stok duser
   (POST /api/checkout yalnizca tutar hesaplar: subtotal, discount, tax, total)
   Stok dusumu siparis kaydiyla ayni transaction icinde yapilir,
   yani eszamanli siparislerde stok eksiye dusmez.
+  Siparisten sonra imzali cookie yalniz olusturulan siparise erisim verir;
+  ayni tarayicida onceki yetkili siparisler korunur (en fazla 50).
+  E-posta sahipligi dogrulanmadigindan ayni e-postayla gelen ziyaretci
+  baskasinin eski siparislerini goremez. E-posta dogrulamasi olmadigi
+  icin eski imzali musteri ID cookie'leri gecersizdir ve mevcut eski
+  siparislere erisim bu akista geri kazanilamaz.
 
 - Arama: /api/search, Prisma findMany + contains ile.
 
@@ -57,8 +64,8 @@ Testler
 
 Yapilacaklar
 ------------
-  [ ] kupon kodu (Coupon tablosu hazir)
-  [ ] siparis iptali + stok iadesi
-  [ ] aramada kategori filtresi
-  [ ] admin: dusuk stok uyarisi
-  [ ] checkout'ta duzgun hata mesajlari
+  [x] kupon kodu
+  [x] siparis iptali + stok iadesi
+  [x] aramada kategori filtresi
+  [x] admin: dusuk stok uyarisi
+  [x] checkout'ta duzgun hata mesajlari
