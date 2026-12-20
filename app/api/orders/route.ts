@@ -1,15 +1,14 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
 import prisma from '@/lib/db'
 import { getCart, saveCart } from '@/lib/cart'
 import { createOrder, OrderError } from '@/lib/orders'
-import { CUSTOMER_COOKIE, DEFAULT_CUSTOMER_ID } from '@/lib/config'
+import { getCustomerId, setCustomerSession } from '@/lib/customer_session'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const store = await cookies()
-  const customerId = Number(store.get(CUSTOMER_COOKIE)?.value || DEFAULT_CUSTOMER_ID)
+  const customerId = await getCustomerId()
+  if (!customerId) return NextResponse.json({ error: 'Oturum bulunamadı' }, { status: 401 })
   const orders = await prisma.order.findMany({
     where: { customerId },
     include: { items: true },
@@ -25,8 +24,7 @@ export async function POST(req: Request) {
 
     // TODO: müşteriye e-posta gönder
     await saveCart([])
-    const store = await cookies()
-    store.set(CUSTOMER_COOKIE, String(order.customerId), { path: '/' })
+    await setCustomerSession(order.customerId)
 
     return NextResponse.json({ id: order.id, total: order.total })
   } catch (err) {

@@ -71,3 +71,12 @@ export async function createOrder(db: PrismaClient, input: OrderInput) {
     })
   })
 }
+
+export async function cancelOrderForCustomer(db: PrismaClient, orderId: number, customerId: number) {
+  if (!Number.isInteger(orderId) || orderId <= 0) return null
+  const { count } = await db.order.updateMany({
+    where: { id: orderId, customerId },
+    data: { status: 'CANCELLED' },
+  })
+  return count ? db.order.findUnique({ where: { id: orderId } }) : null
+}
