@@ -34,6 +34,8 @@ model Order {
   status     String      @default("PENDING")
   subtotal   Float       @default(0)
   discount   Float       @default(0)
+  couponCode     String?
+  couponDiscount Float   @default(0)
   tax        Float       @default(0)
   total      Float       @default(0)
   createdAt  DateTime    @default(now())

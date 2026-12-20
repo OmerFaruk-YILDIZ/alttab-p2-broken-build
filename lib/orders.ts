@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client'
 import type { CartLine } from '@/utils/cart_cookie'
-import { calculateOrderTotal } from '@/utils/order_utils'
+import { calculateBreakdown } from '@/lib/pricing'
+import { CouponError, findValidCoupon } from '@/lib/coupons'
 import { isValidEmail } from '@/helpers/cartHelpers'
 
 export class OrderError extends Error {
@@ -13,7 +14,7 @@ export class OrderError extends Error {
   }
 }
 
-export type OrderInput = { name?: unknown; email?: unknown; cart: CartLine[] }
+export type OrderInput = { name?: unknown; email?: unknown; cart: CartLine[]; couponCode?: string | null }
 
 export function validateOrderInput(input: OrderInput) {
   const name = typeof input.name === 'string' ? input.name.trim() : ''
@@ -48,7 +49,15 @@ export async function createOrder(db: PrismaClient, input: OrderInput) {
       if (count === 0) throw new OrderError(409, `Yetersiz stok: ${l.name}`)
     }
 
-    const totals = calculateOrderTotal(lines)
+    let coupon = null
+    if (input.couponCode) {
+      try {
+        coupon = await findValidCoupon(tx, input.couponCode, calculateBreakdown(lines).subtotal)
+      } catch (err) {
+        throw err instanceof CouponError ? new OrderError(400, err.message) : err
+      }
+    }
+    const totals = calculateBreakdown(lines, coupon?.percent)
 
     const customer = await tx.customer.upsert({
       where: { email },
@@ -62,6 +71,8 @@ export async function createOrder(db: PrismaClient, input: OrderInput) {
         status: 'PENDING',
         subtotal: totals.subtotal,
         discount: totals.discount,
+        couponCode: coupon?.code ?? null,
+        couponDiscount: totals.couponDiscount,
         tax: totals.tax,
         total: totals.total,
         items: {

@@ -26,3 +26,6 @@ form.row { display: flex; gap: 8px; margin-bottom: 16px; }
 .alert.warn ul { margin: 6px 0 0; padding-left: 20px; }
 tr.low-stock td { background: #fff4d6; }
 button.danger { background: #b42318; margin-top: 16px; }
+button.link { background: none; color: #1f3a5f; padding: 0; text-decoration: underline; font-size: 13px; }
+form.coupon { display: flex; gap: 6px; margin-top: 8px; }
+form.coupon input { flex: 1; }
