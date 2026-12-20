@@ -3,6 +3,7 @@ import { createTestDb, seedProducts } from './helpers/testDb'
 import { cancelOrderForCustomer, createOrder, OrderError } from '@/lib/orders'
 
 const db = createTestDb('orders')
+const realTransaction = db.$transaction.bind(db)
 let products: Awaited<ReturnType<typeof seedProducts>>
 
 async function expectOrderError(p: Promise<unknown>, status: number, message: RegExp) {
@@ -27,6 +28,7 @@ describe('createOrder', () => {
   afterAll(() => db.$disconnect())
   afterEach(() => {
     vi.restoreAllMocks()
+    if (typeof db.$transaction !== 'function') (db as any).$transaction = realTransaction
   })
   beforeEach(async () => {
     products = await seedProducts(db, [
@@ -125,20 +127,68 @@ describe('createOrder', () => {
 describe('cancelOrderForCustomer', () => {
   beforeAll(() => db.$connect())
   afterAll(() => db.$disconnect())
+  beforeEach(async () => {
+    products = await seedProducts(db, [
+      { name: 'Kahve', price: 100, stock: 5 },
+      { name: 'Termos', price: 50, stock: 1 },
+    ])
+  })
 
-  it('yalnızca siparişin sahibi iptal edebilir', async () => {
-    await seedProducts(db, [])
-    const order = async (email: string) =>
-      db.order.create({ data: { customer: { create: { email, full_name: email } } } })
-    const mine = await order('ali@example.com')
-    const other = await order('ayse@example.com')
+  const place = (email = 'ali@example.com') =>
+    createOrder(db, {
+      name: 'Ali',
+      email,
+      cart: [
+        { productId: products[0].id, quantity: 2 },
+        { productId: products[1].id, quantity: 1 },
+      ],
+    })
+
+  it('hazırlanan sipariş iptal edilir ve her ürünün adedi stoğa geri eklenir', async () => {
+    const order = await place()
+    expect((await snapshot()).stock).toEqual([3, 0])
+    expect((await cancelOrderForCustomer(db, order.id, order.customerId))?.status).toBe('CANCELLED')
+    expect((await snapshot()).stock).toEqual([5, 1])
+  })
+
+  it('aynı sipariş iki kez iptal edilemez, stok iki kez artmaz', async () => {
+    const order = await place()
+    await cancelOrderForCustomer(db, order.id, order.customerId)
+    await expectOrderError(cancelOrderForCustomer(db, order.id, order.customerId), 409, /zaten iptal/)
+    expect((await snapshot()).stock).toEqual([5, 1])
+  })
+
+  it('eşzamanlı iki iptalden yalnızca biri başarılı olur', async () => {
+    const order = await place()
+    const results = await Promise.allSettled([
+      cancelOrderForCustomer(db, order.id, order.customerId),
+      cancelOrderForCustomer(db, order.id, order.customerId),
+    ])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    expect((await snapshot()).stock).toEqual([5, 1])
+  })
+
+  it('kargodaki sipariş iptal edilemez, stok değişmez', async () => {
+    const order = await place()
+    await db.order.update({ where: { id: order.id }, data: { status: 'SHIPPED' } })
+    await expectOrderError(cancelOrderForCustomer(db, order.id, order.customerId), 409, /Kargoya verilmiş/)
+    expect((await db.order.findUnique({ where: { id: order.id } }))?.status).toBe('SHIPPED')
+    expect((await snapshot()).stock).toEqual([3, 0])
+  })
+
+  it('başkasının siparişi veya olmayan sipariş bulunamaz, hiçbir şey değişmez', async () => {
+    const mine = await place('ali@example.com')
+    const other = await createOrder(db, {
+      name: 'Ayşe',
+      email: 'ayse@example.com',
+      cart: [{ productId: products[0].id, quantity: 1 }],
+    })
+    const before = await snapshot()
 
     expect(await cancelOrderForCustomer(db, other.id, mine.customerId)).toBeNull()
     expect((await db.order.findUnique({ where: { id: other.id } }))?.status).toBe('PENDING')
-
     expect(await cancelOrderForCustomer(db, 99999, mine.customerId)).toBeNull()
     expect(await cancelOrderForCustomer(db, NaN, mine.customerId)).toBeNull()
-
-    expect((await cancelOrderForCustomer(db, mine.id, mine.customerId))?.status).toBe('CANCELLED')
+    expect(await snapshot()).toEqual(before)
   })
 })

@@ -25,3 +25,4 @@ form.row { display: flex; gap: 8px; margin-bottom: 16px; }
 .alert.warn { background: #fff4d6; border: 1px solid #f0c36d; }
 .alert.warn ul { margin: 6px 0 0; padding-left: 20px; }
 tr.low-stock td { background: #fff4d6; }
+button.danger { background: #b42318; margin-top: 16px; }

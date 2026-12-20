@@ -72,11 +72,29 @@ export async function createOrder(db: PrismaClient, input: OrderInput) {
   })
 }
 
+const CANCEL_ERRORS: Record<string, string> = {
+  SHIPPED: 'Kargoya verilmiş sipariş iptal edilemez',
+  CANCELLED: 'Bu sipariş zaten iptal edilmiş',
+}
+
 export async function cancelOrderForCustomer(db: PrismaClient, orderId: number, customerId: number) {
   if (!Number.isInteger(orderId) || orderId <= 0) return null
-  const { count } = await db.order.updateMany({
-    where: { id: orderId, customerId },
-    data: { status: 'CANCELLED' },
+  return db.$transaction(async (tx) => {
+    const order = await tx.order.findFirst({ where: { id: orderId, customerId }, include: { items: true } })
+    if (!order) return null
+
+    const { count } = await tx.order.updateMany({
+      where: { id: orderId, customerId, status: 'PENDING' },
+      data: { status: 'CANCELLED' },
+    })
+    if (count === 0) {
+      const current = await tx.order.findUnique({ where: { id: orderId } })
+      throw new OrderError(409, CANCEL_ERRORS[current?.status ?? ''] ?? 'Bu sipariş iptal edilemez')
+    }
+
+    for (const item of order.items) {
+      await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } })
+    }
+    return tx.order.findUnique({ where: { id: orderId } })
   })
-  return count ? db.order.findUnique({ where: { id: orderId } }) : null
 }
