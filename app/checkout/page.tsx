@@ -1,16 +1,17 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { formatTL } from '@/utils/money'
-import { calcCartTotal } from '@/helpers/cartHelpers'
+import { calcCartTotal, formatOrderNo } from '@/helpers/cartHelpers'
+import { CheckoutResult, submitOrder } from '@/lib/checkout_result'
 
 export default function CheckoutPage() {
-  const router = useRouter()
   const [items, setItems] = useState<any[]>([])
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [status, setStatus] = useState<'idle' | 'sending' | 'done'>('idle')
+  const [sending, setSending] = useState(false)
+  const [result, setResult] = useState<CheckoutResult | null>(null)
 
   useEffect(() => {
     fetch('/api/cart', { cache: 'no-store' })
@@ -20,27 +21,28 @@ export default function CheckoutPage() {
 
   async function submit(e: any) {
     e.preventDefault()
-    setStatus('sending')
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email }),
-    })
-    const data = await res.json()
-    if (res.ok) {
-      setStatus('done')
-      setTimeout(() => router.push('/orders'), 1500)
-    } else {
-      setStatus('idle')
-      alert(data.error || 'Bir hata oluştu')
-    }
+    setSending(true)
+    setResult(null)
+    setResult(await submitOrder({ name, email }))
+    setSending(false)
+  }
+
+  if (result?.kind === 'success') {
+    return (
+      <div className="alert ok">
+        Siparişiniz alındı. Sipariş numaranız: <strong>{formatOrderNo(result.orderId)}</strong>.{' '}
+        <Link href={'/orders/' + result.orderId}>Siparişi görüntüle</Link>
+      </div>
+    )
   }
 
   const totals = calcCartTotal(items)
-
-  if (status === 'done') {
-    return <div className="alert ok">Siparişiniz alındı! Siparişlerim sayfasına yönlendiriliyorsunuz...</div>
-  }
+  const fieldError = (field: 'name' | 'email') =>
+    result?.kind === 'field' && result.field === field ? (
+      <div className="field-error" role="alert">
+        {result.message}
+      </div>
+    ) : null
 
   return (
     <div>
@@ -48,19 +50,32 @@ export default function CheckoutPage() {
       <p>
         {items.length} kalem ürün — Ödenecek tutar: <strong>{formatTL(totals.total)}</strong>
       </p>
-      <form onSubmit={submit} className="card" style={{ display: 'grid', gap: 10, maxWidth: 400 }}>
+      {(result?.kind === 'stock' || result?.kind === 'error') && (
+        <div className="alert err" role="alert">
+          {result.message}
+          {result.kind === 'stock' && (
+            <>
+              {' '}
+              <Link href="/cart">Sepete dön</Link>
+            </>
+          )}
+        </div>
+      )}
+      <form onSubmit={submit} className="card" style={{ display: 'grid', gap: 10, maxWidth: 400 }} noValidate>
         <label>
           Ad Soyad
           <br />
           <input value={name} onChange={(e) => setName(e.target.value)} style={{ width: '100%' }} />
+          {fieldError('name')}
         </label>
         <label>
           E-posta
           <br />
-          <input value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: '100%' }} />
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: '100%' }} />
+          {fieldError('email')}
         </label>
-        <button type="submit" disabled={status === 'sending'}>
-          {status === 'sending' ? 'Gönderiliyor...' : 'Siparişi onayla'}
+        <button type="submit" disabled={sending}>
+          {sending ? 'Gönderiliyor...' : 'Siparişi onayla'}
         </button>
       </form>
     </div>
