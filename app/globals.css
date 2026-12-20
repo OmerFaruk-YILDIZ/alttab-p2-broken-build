@@ -21,3 +21,4 @@ input, select { padding: 7px; border: 1px solid #ccc; border-radius: 4px; }
 .alert.ok { background: #e3f4e1; }
 .alert.err { background: #fbe3e3; }
 form.row { display: flex; gap: 8px; margin-bottom: 16px; }
+.field-error { color: #b42318; font-size: 13px; margin-top: 4px; }
