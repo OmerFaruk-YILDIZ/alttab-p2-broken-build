@@ -3,16 +3,16 @@ import prisma from '@/lib/db'
 import { formatTL } from '@/utils/money'
 import { order_status_label } from '@/utils/order_utils'
 import { formatDate } from '@/helpers/date_helpers'
-import { getCustomerId } from '@/lib/customer_session'
+import { getCustomerSession } from '@/lib/customer_session'
 
 export const dynamic = 'force-dynamic'
 
 export default async function OrdersPage() {
-  const customerId = await getCustomerId()
+  const session = await getCustomerSession()
 
-  const orders = customerId
+  const orders = session
     ? await prisma.order.findMany({
-        where: { customerId },
+        where: { customerId: session.customerId, id: { in: session.orderIds } },
         include: { items: true },
         orderBy: { createdAt: 'desc' },
       })
@@ -21,7 +21,7 @@ export default async function OrdersPage() {
   return (
     <div>
       <h1>Siparişlerim</h1>
-      {orders.length === 0 && <p>Henüz siparişiniz yok.</p>}
+      {orders.length === 0 && <p>Bu tarayıcıdan erişilebilen sipariş yok.</p>}
       {orders.length > 0 && (
         <table>
           <thead>
