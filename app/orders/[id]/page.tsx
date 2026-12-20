@@ -18,14 +18,6 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   })
   if (!order) notFound()
 
-  const subtotal = order.items.reduce((s, it) => s + it.unitPrice * it.quantity, 0)
-  const kdv = Math.floor(subtotal * 0.2 * 100) / 100
-  let indirim = 0
-  if (subtotal > 1000) {
-    indirim = Math.floor((subtotal + kdv) * 0.1 * 100) / 100
-  }
-  const genelToplam = Math.floor((subtotal + kdv - indirim) * 100) / 100
-
   return (
     <div>
       <h1>Sipariş #{order.id}</h1>
@@ -56,21 +48,21 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       <div className="totals card">
         <div>
           <span>Ara toplam</span>
-          <span>{formatTL(subtotal)}</span>
+          <span>{formatTL(order.subtotal)}</span>
         </div>
-        <div>
-          <span>KDV</span>
-          <span>{formatTL(kdv)}</span>
-        </div>
-        {indirim > 0 && (
+        {order.discount > 0 && (
           <div>
             <span>İndirim</span>
-            <span>-{formatTL(indirim)}</span>
+            <span>-{formatTL(order.discount)}</span>
           </div>
         )}
+        <div>
+          <span>KDV</span>
+          <span>{formatTL(order.tax)}</span>
+        </div>
         <div className="grand">
           <span>Genel toplam</span>
-          <span>{formatTL(genelToplam)}</span>
+          <span>{formatTL(order.total)}</span>
         </div>
       </div>
     </div>
