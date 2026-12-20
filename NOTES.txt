@@ -40,7 +40,9 @@ Mimari (kisaca)
 - Admin: /admin sayfasi ve /api/admin/* endpointleri middleware.ts
   ile korunuyor, login olmadan erisilemez.
 
-- Siparis iptali: v0.4'te gelecek.
+- Siparis iptali: yalnizca PENDING (Hazirlaniyor) siparis, sahibi tarafindan
+  iptal edilebilir; urun adetleri ayni transaction'da stoga geri eklenir
+  (lib/orders.ts -> cancelOrderForCustomer).
 
 Klasorler
 ---------
